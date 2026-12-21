@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: lsp-gamer-portal
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npx tsx server.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_URL
+        sync: false
+      - key: L2_BRIDGE_SECRET
+        sync: false
