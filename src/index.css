@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Barlow Condensed', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #0B0714;
+    color: #F7F3FF;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.lsp-scrollbar::-webkit-scrollbar,
+.konoha-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.lsp-scrollbar::-webkit-scrollbar-track,
+.konoha-scrollbar::-webkit-scrollbar-track {
+  background: #110B1F;
+}
+.lsp-scrollbar::-webkit-scrollbar-thumb,
+.konoha-scrollbar::-webkit-scrollbar-thumb {
+  background: #352459;
+  border-radius: 3px;
+}
+.lsp-scrollbar::-webkit-scrollbar-thumb:hover,
+.konoha-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #F5C147;
+}

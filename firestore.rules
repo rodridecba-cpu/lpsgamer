@@ -1,0 +1,433 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'rodridecba@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 180 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidPermissionsList(perms) {
+      return perms is list && perms.size() <= 10 &&
+        perms.hasOnly(['manage_users', 'manage_events', 'manage_rewards', 'send_push', 'view_reports', 'manage_downloads']);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'photoURL', 'characterName', 'className', 'level',
+          'clanRank', 'role', 'permissions', 'points', 'eventPoints',
+          'referralCount', 'referralLevel', 'referralCode', 'referredBy',
+          'l2Active', 'l2MinutesTotal', 'l2SessionStartedAt',
+          'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'characterName', 'className', 'level',
+          'clanRank', 'role', 'permissions', 'points', 'eventPoints', 'votePoints',
+          'referralCount', 'referralLevel', 'referralCode', 'referredBy',
+          'l2Active', 'l2MinutesTotal', 'l2SessionStartedAt', 'lastVoteAt',
+          'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidStr(data.displayName, 1, 80) &&
+        isValidStr(data.photoURL, 0, 500) &&
+        isValidStr(data.characterName, 2, 32) &&
+        isValidStr(data.className, 2, 40) &&
+        data.level is number && data.level >= 1 && data.level <= 80 &&
+        data.clanRank in ['Recluta', 'Miembro', 'Caballero', 'Comandante', 'Líder', 'Genin', 'Chunin', 'Jonin', 'ANBU', 'Hokage'] &&
+        data.role in ['member', 'moderator', 'officer', 'admin', 'super_admin'] &&
+        isValidPermissionsList(data.permissions) &&
+        data.points is number && data.points >= 0 && data.points <= 10000000 &&
+        data.eventPoints is number && data.eventPoints >= 0 && data.eventPoints <= 10000000 &&
+        (!('votePoints' in data) || (data.votePoints is number && data.votePoints >= 0 && data.votePoints <= 10000000)) &&
+        data.referralCount is number && data.referralCount >= 0 && data.referralCount <= 10000 &&
+        data.referralLevel is number && data.referralLevel >= 1 && data.referralLevel <= 5 &&
+        isValidStr(data.referralCode, 4, 24) && data.referralCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidStr(data.referredBy, 0, 24) &&
+        data.l2Active is bool &&
+        data.l2MinutesTotal is number && data.l2MinutesTotal >= 0 && data.l2MinutesTotal <= 5000000 &&
+        isValidStr(data.l2SessionStartedAt, 0, 64) &&
+        (!('lastVoteAt' in data) || isValidStr(data.lastVoteAt, 0, 64)) &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'whatsapp', 'pushEnabled', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'whatsapp', 'pushEnabled', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidStr(data.email, 3, 160) &&
+        isValidStr(data.whatsapp, 7, 24) && data.whatsapp.matches('^\\+?[0-9\\s\\-]{7,24}$') &&
+        data.pushEnabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'category', 'bonusMultiplier', 'pointsReward',
+          'startAt', 'status', 'isPublic', 'participantsCount', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'bonusMultiplier', 'pointsReward',
+          'startAt', 'status', 'isPublic', 'participantsCount', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidStr(data.title, 3, 100) &&
+        isValidStr(data.description, 0, 600) &&
+        data.category in ['siege', 'raid', 'pvp', 'bonus', 'clan'] &&
+        isValidStr(data.bonusMultiplier, 0, 40) &&
+        data.pointsReward is number && data.pointsReward >= 0 && data.pointsReward <= 10000 &&
+        isValidStr(data.startAt, 0, 64) &&
+        data.status in ['scheduled', 'active', 'completed'] &&
+        data.isPublic is bool &&
+        data.participantsCount is number && data.participantsCount >= 0 && data.participantsCount <= 10000 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEventRegistration(data) {
+      return data.keys().hasAll(['id', 'eventId', 'uid', 'characterName', 'className', 'attended', 'pointsAwarded', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'eventId', 'uid', 'characterName', 'className', 'attended', 'pointsAwarded', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.eventId) &&
+        isValidId(data.uid) &&
+        isValidStr(data.characterName, 1, 32) &&
+        isValidStr(data.className, 1, 40) &&
+        data.attended is bool &&
+        data.pointsAwarded is number && data.pointsAwarded >= 0 && data.pointsAwarded <= 10000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReward(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'category', 'costPoints', 'minReferralLevel',
+          'stock', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'costPoints', 'minReferralLevel',
+          'stock', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidStr(data.title, 2, 80) &&
+        isValidStr(data.description, 0, 400) &&
+        data.category in ['points', 'referral', 'event'] &&
+        data.costPoints is number && data.costPoints >= 0 && data.costPoints <= 1000000 &&
+        data.minReferralLevel is number && data.minReferralLevel >= 0 && data.minReferralLevel <= 5 &&
+        data.stock is number && data.stock >= 0 && data.stock <= 100000 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRewardClaim(data) {
+      return data.keys().hasAll(['id', 'uid', 'characterName', 'rewardId', 'rewardTitle', 'costPoints', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'uid', 'characterName', 'rewardId', 'rewardTitle', 'costPoints', 'status', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.uid) &&
+        isValidStr(data.characterName, 1, 32) &&
+        isValidId(data.rewardId) &&
+        isValidStr(data.rewardTitle, 2, 80) &&
+        data.costPoints is number && data.costPoints >= 0 && data.costPoints <= 1000000 &&
+        data.status in ['pending', 'delivered'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGameSession(data) {
+      return data.keys().hasAll(['id', 'uid', 'characterName', 'startedAt', 'endedAt', 'durationMinutes', 'source', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'uid', 'characterName', 'startedAt', 'endedAt', 'durationMinutes', 'source', 'status', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.uid) &&
+        isValidStr(data.characterName, 1, 32) &&
+        isValidStr(data.startedAt, 1, 64) &&
+        isValidStr(data.endedAt, 0, 64) &&
+        data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 1440 &&
+        data.source in ['launcher', 'agent', 'manual'] &&
+        data.status in ['active', 'completed'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'title', 'message', 'category', 'isPublic', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'title', 'message', 'category', 'isPublic', 'createdBy', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidStr(data.title, 2, 100) &&
+        isValidStr(data.message, 2, 400) &&
+        data.category in ['event', 'bonus', 'siege', 'system'] &&
+        data.isPublic is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDownload(data) {
+      return data.keys().hasAll(['id', 'title', 'description', 'version', 'sizeLabel', 'category', 'downloadUrl', 'isPublic', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'title', 'description', 'version', 'sizeLabel', 'category', 'downloadUrl', 'isPublic', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidStr(data.title, 2, 80) &&
+        isValidStr(data.description, 0, 360) &&
+        isValidStr(data.version, 0, 30) &&
+        isValidStr(data.sizeLabel, 0, 30) &&
+        data.category in ['client', 'patch', 'detector', 'guide'] &&
+        isValidStr(data.downloadUrl, 1, 400) &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReferral(data) {
+      return data.keys().hasAll(['id', 'referrerUid', 'referredUid', 'referredName', 'referralCode', 'rewardPoints', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'referrerUid', 'referredUid', 'referredName', 'referralCode', 'rewardPoints', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.referrerUid) &&
+        isValidId(data.referredUid) &&
+        isValidStr(data.referredName, 1, 60) &&
+        isValidStr(data.referralCode, 4, 24) &&
+        data.rewardPoints is number && data.rewardPoints >= 0 && data.rewardPoints <= 5000 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdmin(incoming()) && incoming().uid == uid && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /members/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (existing().isPublic == true || isOwner(uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().isPublic == true);
+      allow create: if isValidId(uid) && isOwner(uid) && isValidMember(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'member' &&
+        incoming().clanRank == 'Recluta' &&
+        incoming().permissions.size() == 0 &&
+        incoming().points == 0 &&
+        incoming().eventPoints == 0 &&
+        incoming().referralCount == 0 &&
+        incoming().referralLevel == 1 &&
+        incoming().l2Active == false &&
+        incoming().l2MinutesTotal == 0 &&
+        incoming().isPublic == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isVerifiedUser() && isValidMember(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          // Action: Update own character profile
+          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['characterName', 'className', 'level', 'displayName', 'photoURL', 'updatedAt'])) ||
+          // Action: Start / stop own L2 client tracking session
+          (isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['l2Active', 'l2SessionStartedAt', 'l2MinutesTotal', 'updatedAt']) &&
+            incoming().l2MinutesTotal >= existing().l2MinutesTotal &&
+            incoming().l2MinutesTotal <= existing().l2MinutesTotal + 720) ||
+          // Action: Redeem reward points deduction
+          (isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['points', 'updatedAt']) &&
+            incoming().points >= 0 &&
+            incoming().points < existing().points)
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /memberPrivate/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isOwner(uid) && isValidMemberPrivate(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isVerifiedUser() && isValidMemberPrivate(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['whatsapp', 'pushEnabled', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (existing().isPublic == true || isAdmin());
+      allow list: if isAdmin() || existing().isPublic == true;
+      allow create: if isValidId(eventId) && isAdmin() && isValidEvent(incoming()) &&
+        incoming().id == eventId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId) && isVerifiedUser() && isValidEvent(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          // Action: Member RSVP counter increment (only on non-completed events)
+          (existing().status != 'completed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantsCount', 'updatedAt']) &&
+            incoming().participantsCount == existing().participantsCount + 1)
+        );
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /eventRegistrations/{regId} {
+      allow get: if isValidId(regId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(regId) && isVerifiedUser() && isValidEventRegistration(incoming()) &&
+        incoming().id == regId &&
+        incoming().uid == request.auth.uid &&
+        incoming().attended == false &&
+        incoming().pointsAwarded == 0 &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/events/$(incoming().eventId));
+      allow update: if isValidId(regId) && isAdmin() && isValidEventRegistration(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().eventId == existing().eventId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(regId) && (isOwner(existing().uid) || isAdmin());
+    }
+
+    match /rewards/{rewardId} {
+      allow get: if isValidId(rewardId) && (existing().isPublic == true || isAdmin());
+      allow list: if isAdmin() || existing().isPublic == true;
+      allow create: if isValidId(rewardId) && isAdmin() && isValidReward(incoming()) &&
+        incoming().id == rewardId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(rewardId) && isVerifiedUser() && isValidReward(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          // Action: Atomic stock decrement on claim
+          (existing().stock > 0 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
+            incoming().stock == existing().stock - 1)
+        );
+      allow delete: if isValidId(rewardId) && isAdmin();
+    }
+
+    match /rewardClaims/{claimId} {
+      allow get: if isValidId(claimId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(claimId) && isVerifiedUser() && isValidRewardClaim(incoming()) &&
+        incoming().id == claimId &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/rewards/$(incoming().rewardId));
+      allow update: if isValidId(claimId) && isAdmin() && isValidRewardClaim(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().rewardId == existing().rewardId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(claimId) && isAdmin();
+    }
+
+    match /gameSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(sessionId) && isVerifiedUser() && isValidGameSession(incoming()) &&
+        incoming().id == sessionId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(sessionId) && isVerifiedUser() && isValidGameSession(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (isOwner(existing().uid) &&
+            existing().status == 'active' &&
+            incoming().status == 'completed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['endedAt', 'durationMinutes', 'status']))
+        );
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (existing().isPublic == true || isAdmin());
+      allow list: if isAdmin() || existing().isPublic == true;
+      allow create: if isValidId(notifId) && isAdmin() && isValidNotification(incoming()) &&
+        incoming().id == notifId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) && isAdmin() && isValidNotification(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+
+    match /downloads/{downloadId} {
+      allow get: if isValidId(downloadId) && (existing().isPublic == true || isAdmin());
+      allow list: if isAdmin() || existing().isPublic == true;
+      allow create: if isValidId(downloadId) && isAdmin() && isValidDownload(incoming()) &&
+        incoming().id == downloadId &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(downloadId) && isAdmin() && isValidDownload(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(downloadId) && isAdmin();
+    }
+
+    match /referrals/{referralId} {
+      allow get: if isValidId(referralId) && (isOwner(existing().referrerUid) || isOwner(existing().referredUid) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().referrerUid == request.auth.uid);
+      allow create: if isValidId(referralId) && isVerifiedUser() && isValidReferral(incoming()) &&
+        incoming().id == referralId &&
+        incoming().referredUid == request.auth.uid &&
+        incoming().referrerUid != request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(referralId) && isAdmin() && isValidReferral(incoming());
+      allow delete: if isValidId(referralId) && isAdmin();
+    }
+  }
+}

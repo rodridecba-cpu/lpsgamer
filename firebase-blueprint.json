@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Trusted admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Public clan member profile with zero PII (no email or phone).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "characterName": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "className": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "level": { "type": "number" },
+        "clanRank": { "type": "string", "enum": ["Recluta", "Miembro", "Caballero", "Comandante", "Líder"] },
+        "role": { "type": "string", "enum": ["member", "moderator", "officer", "admin", "super_admin"] },
+        "permissions": { "type": "array", "description": "Bounded list (max 10) of RBAC permission keys." },
+        "points": { "type": "number" },
+        "eventPoints": { "type": "number" },
+        "referralCount": { "type": "number" },
+        "referralLevel": { "type": "number" },
+        "referralCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredBy": { "type": "string", "maxLength": 24 },
+        "l2Active": { "type": "boolean" },
+        "l2MinutesTotal": { "type": "number" },
+        "l2SessionStartedAt": { "type": "string", "maxLength": 64 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "characterName",
+        "className",
+        "level",
+        "clanRank",
+        "role",
+        "permissions",
+        "points",
+        "eventPoints",
+        "referralCount",
+        "referralLevel",
+        "referralCode",
+        "l2Active",
+        "l2MinutesTotal",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemberPrivate": {
+      "title": "MemberPrivate",
+      "description": "Strictly private PII isolated from public member documents.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "whatsapp": { "type": "string", "minLength": 7, "maxLength": 24, "pattern": "^\\+?[0-9\\s\\-]{7,24}$" },
+        "pushEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "email", "whatsapp", "pushEnabled", "createdAt", "updatedAt"]
+    },
+    "ClanEvent": {
+      "title": "ClanEvent",
+      "description": "Clan events, sieges, raid bosses, and in-game bonus schedules.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["siege", "raid", "pvp", "bonus", "clan"] },
+        "bonusMultiplier": { "type": "string", "maxLength": 40 },
+        "pointsReward": { "type": "number" },
+        "startAt": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["scheduled", "active", "completed"] },
+        "isPublic": { "type": "boolean" },
+        "participantsCount": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "category",
+        "bonusMultiplier",
+        "pointsReward",
+        "startAt",
+        "status",
+        "isPublic",
+        "participantsCount",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EventRegistration": {
+      "title": "EventRegistration",
+      "description": "Member RSVP registration for a clan event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 180, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "characterName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "attended": { "type": "boolean" },
+        "pointsAwarded": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "eventId", "uid", "characterName", "className", "attended", "pointsAwarded", "createdAt"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "Clan reward or referral-tier prize.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "enum": ["points", "referral", "event"] },
+        "costPoints": { "type": "number" },
+        "minReferralLevel": { "type": "number" },
+        "stock": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "category",
+        "costPoints",
+        "minReferralLevel",
+        "stock",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RewardClaim": {
+      "title": "RewardClaim",
+      "description": "Record of a claimed reward by a clan member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "characterName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "rewardId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rewardTitle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "costPoints": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "delivered"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "uid", "characterName", "rewardId", "rewardTitle", "costPoints", "status", "createdAt"]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Tracked active Lineage 2 Interlude client session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "characterName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "endedAt": { "type": "string", "maxLength": 64 },
+        "durationMinutes": { "type": "number" },
+        "source": { "type": "string", "enum": ["launcher", "agent", "manual"] },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "uid", "characterName", "startedAt", "durationMinutes", "source", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Push notification and in-app alert broadcast.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "category": { "type": "string", "enum": ["event", "bonus", "siege", "system"] },
+        "isPublic": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "title", "message", "category", "isPublic", "createdBy", "createdAt"]
+    },
+    "DownloadItem": {
+      "title": "DownloadItem",
+      "description": "Downloadable Lineage 2 client, patch, or detector utility.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 360 },
+        "version": { "type": "string", "maxLength": 30 },
+        "sizeLabel": { "type": "string", "maxLength": 30 },
+        "category": { "type": "string", "enum": ["client", "patch", "detector", "guide"] },
+        "downloadUrl": { "type": "string", "maxLength": 400 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "title", "description", "version", "sizeLabel", "category", "downloadUrl", "isPublic", "createdAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Referral attribution record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referrerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "referralCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rewardPoints": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "referrerUid", "referredUid", "referredName", "referralCode", "rewardPoints", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Trusted administrator UIDs."
+    },
+    "/members/{uid}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Public clan member profiles (no PII)."
+    },
+    "/memberPrivate/{uid}": {
+      "schema": { "$ref": "#/entities/MemberPrivate" },
+      "description": "Private member PII (email, WhatsApp)."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/ClanEvent" },
+      "description": "Clan events, sieges, raid bosses, and bonuses."
+    },
+    "/eventRegistrations/{regId}": {
+      "schema": { "$ref": "#/entities/EventRegistration" },
+      "description": "Member RSVP registrations for events."
+    },
+    "/rewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/Reward" },
+      "description": "Claimable rewards and referral-tier prizes."
+    },
+    "/rewardClaims/{claimId}": {
+      "schema": { "$ref": "#/entities/RewardClaim" },
+      "description": "Redeemed reward claims."
+    },
+    "/gameSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Tracked Lineage 2 active game client sessions."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Push notification broadcasts."
+    },
+    "/downloads/{downloadId}": {
+      "schema": { "$ref": "#/entities/DownloadItem" },
+      "description": "Client, patch, and detector downloads."
+    },
+    "/referrals/{referralId}": {
+      "schema": { "$ref": "#/entities/Referral" },
+      "description": "Referral tracking records."
+    }
+  }
+}
